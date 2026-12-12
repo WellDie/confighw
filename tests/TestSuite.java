@@ -11,6 +11,7 @@ public final class TestSuite {
     private void run() throws Exception {
         checkLiterals();
         checkConstants();
+        checkExpressions();
         System.out.println("Пройдено проверок: " + checks);
     }
 
@@ -34,6 +35,19 @@ public final class TestSuite {
         expectJson("let let = 3 {let => let}", "{\"let\":3}");
         expectError("let a = 1 let a = 2 a", "константа уже объявлена");
         expectError("let a = b let b = 1 a", "неизвестная константа");
+    }
+
+    private void checkExpressions() {
+        expectJson("let base = 4 |+ base 1|", "5");
+        expectJson("|- 1 4|", "-3");
+        expectJson("|- 2 2|", "0");
+        expectJson("|* 8 7|", "56");
+        expectJson("|min 8 9 2|", "2");
+        expectJson("let a = |* 2 |+ 3 4|| {value => |min a |- 20 3||}", "{\"value\":14}");
+        expectJson("let min = 5 {min => |min min |+ 1 2||}", "{\"min\":3}");
+        expectJson("let config = {empty => {}, n => |+ 1 2|} config", "{\"empty\":{},\"n\":3}");
+        expectError("|+ 1 {}|", "операнд должен быть числом");
+        expectError("|min 7 {n => 1}|", "операнд должен быть числом");
     }
 
     private void expectJson(String input, String expected) {

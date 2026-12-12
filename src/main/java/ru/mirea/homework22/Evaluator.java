@@ -2,6 +2,7 @@ package ru.mirea.homework22;
 
 import java.math.BigInteger;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 final class Evaluator extends ConfigBaseVisitor<Value> {
@@ -47,5 +48,38 @@ final class Evaluator extends ConfigBaseVisitor<Value> {
             fields.put(name, visit(entry.value()));
         }
         return new Value.ObjectValue(fields);
+    }
+
+    @Override
+    public Value visitComputation(ConfigParser.ComputationContext context) {
+        return visit(context.expression());
+    }
+
+    @Override
+    public Value visitBinaryExpression(ConfigParser.BinaryExpressionContext context) {
+        BigInteger left = numberOf(context.value().get(0));
+        BigInteger right = numberOf(context.value().get(1));
+        BigInteger result = switch (context.arithmetic().getText()) {
+            case "+" -> left.add(right);
+            case "-" -> left.subtract(right);
+            case "*" -> left.multiply(right);
+            default -> throw new IllegalStateException("Неизвестная операция");
+        };
+        return new Value.IntegerValue(result);
+    }
+
+    @Override
+    public Value visitMinimumExpression(ConfigParser.MinimumExpressionContext context) {
+        List<ConfigParser.ValueContext> operands = context.value();
+        BigInteger minimum = numberOf(operands.get(0));
+        for (var operand : operands.subList(1, operands.size())) {
+            minimum = minimum.min(numberOf(operand));
+        }
+        return new Value.IntegerValue(minimum);
+    }
+
+    private BigInteger numberOf(ConfigParser.ValueContext context) {
+        if (visit(context) instanceof Value.IntegerValue number) return number.number();
+        throw new ConfigError(context.getStart(), "операнд должен быть числом");
     }
 }
