@@ -1,7 +1,12 @@
 package ru.mirea.homework22;
 
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 
 public final class TestSuite {
+    private static final int ERROR_EXIT = 2;
     private int checks;
 
     public static void main(String[] args) throws Exception {
@@ -12,6 +17,8 @@ public final class TestSuite {
         checkLiterals();
         checkConstants();
         checkExpressions();
+        checkErrors();
+        checkCli();
         System.out.println("Пройдено проверок: " + checks);
     }
 
@@ -49,6 +56,62 @@ public final class TestSuite {
         expectError("|+ 1 {}|", "операнд должен быть числом");
         expectError("|min 7 {n => 1}|", "операнд должен быть числом");
     }
+
+    private void checkErrors() {
+        expectError("", "неожиданный конец");
+        expectError("01", "недопустимый символ");
+        expectError("{_bad => 1}", "недопустимый символ");
+        expectError("{a => 1,}", "неожиданная лексема");
+        expectError("{a => 1 b => 2}", "неожиданная лексема");
+        expectError("1 2", "неожиданная лексема");
+        expectError("(comment\nнезакрытый\n{a => 1}", "строка 1, столбец 1");
+        expectError("|+ 1|", "строка 1");
+        expectError("|min 1|", "строка 1");
+        expectError("|* 1 2", "неожиданный конец");
+        expectError("{a => \n0}", "строка 2, столбец 1");
+        expectError("{a => absent}", "неизвестная константа");
+        expectError("9 // конец\n)", "строка 2, столбец 1");
+    }
+
+    private void checkCli() throws Exception {
+        var path = Files.createTempFile("вход файла ", ".cfg");
+        try {
+            Files.writeString(path, "let used = 3\n{result => |* used 7|}");
+            var result = cli("--input", path.toString());
+            check(result.status() == 0, "CLI завершился с ошибкой");
+            check(result.out().strip().equals("{\"result\":21}"), result.out());
+            check(result.err().isEmpty(), result.err());
+
+            Files.writeString(path, "{result => 0}");
+            var syntax = cli("-i", path.toString());
+            check(syntax.status() == ERROR_EXIT, "Код при ошибке синтаксиса");
+            check(syntax.out().isEmpty(), "Диагностика в stdout");
+            check(syntax.err().contains("строка 1"), syntax.err());
+
+            var missing = cli("-i", path.resolve("absent").toString());
+            check(missing.status() == ERROR_EXIT && missing.out().isEmpty(), "Ошибка чтения файла");
+            check(cli("--input").status() == ERROR_EXIT, "Пропущено имя файла");
+            check(cli("--unknown", path.toString()).status() == ERROR_EXIT,
+                    "Не обнаружен неизвестный ключ");
+            check(cli("--help").out().contains("--input"), "Справка отсутствует");
+        } finally {
+            Files.delete(path);
+        }
+    }
+
+    private CliResult cli(String... args) {
+        var out = new ByteArrayOutputStream();
+        var err = new ByteArrayOutputStream();
+        try (var stdout = new PrintStream(out, true, StandardCharsets.UTF_8);
+             var stderr = new PrintStream(err, true, StandardCharsets.UTF_8)) {
+            int status = Main.run(args, stdout, stderr);
+            return new CliResult(status, out.toString(StandardCharsets.UTF_8), err.toString(StandardCharsets.UTF_8));
+        }
+    }
+
+    private record CliResult(int status, String out, String err) {
+    }
+
 
     private void expectJson(String input, String expected) {
         String actual = new Translator().translate(input);
