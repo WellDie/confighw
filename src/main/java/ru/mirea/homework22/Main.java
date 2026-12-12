@@ -33,6 +33,9 @@ public final class Main {
         } catch (IllegalArgumentException | ConfigError | IOException exception) {
             err.println("Ошибка: " + exception.getMessage());
             return ERROR;
+        } catch (StackOverflowError error) {
+            err.println("Ошибка: слишком глубокая вложенность.");
+            return ERROR;
         }
     }
 

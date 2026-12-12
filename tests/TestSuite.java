@@ -26,6 +26,7 @@ public final class TestSuite {
         expectJson("1", "1");
         expectJson("123456789012345678901234567890", "123456789012345678901234567890");
         expectJson("{}", "{}");
+        expectJson("\uFEFF{x=>12}", "{\"x\":12}");
         expectJson("{Z_a7 => 42, nested => {B => 19}}", "{\"Z_a7\":42,\"nested\":{\"B\":19}}");
         expectJson("// строка\r\n{a => 1, (comment\nмного строк\n)b => 2}", "{\"a\":1,\"b\":2}");
         expectJson("{ \n (comment) a => 1 // конец строки\n }", "{\"a\":1}");
@@ -69,6 +70,8 @@ public final class TestSuite {
         expectError("|min 1|", "строка 1");
         expectError("|* 1 2", "неожиданный конец");
         expectError("{a => \n0}", "строка 2, столбец 1");
+        expectError("{a => \r0}", "строка 2, столбец 1");
+        expectError("{a => \uFEFF1}", "недопустимый символ");
         expectError("{a => absent}", "неизвестная константа");
         expectError("9 // конец\n)", "строка 2, столбец 1");
     }

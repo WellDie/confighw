@@ -9,7 +9,7 @@ import org.antlr.v4.runtime.Token;
 
 final class Translator {
     String translate(String source) {
-        var lexer = new ConfigLexer(CharStreams.fromString(source));
+        var lexer = new ConfigLexer(CharStreams.fromString(normalize(source)));
         var errorListener = new ErrorListener();
         lexer.removeErrorListeners();
         lexer.addErrorListener(errorListener);
@@ -22,6 +22,11 @@ final class Translator {
         var json = new StringBuilder();
         value.appendJson(json);
         return json.toString();
+    }
+
+    private static String normalize(String source) {
+        String text = source.startsWith("\uFEFF") ? source.substring(1) : source;
+        return text.replace("\r\n", "\n").replace('\r', '\n');
     }
 
     private static final class ErrorListener extends BaseErrorListener {
