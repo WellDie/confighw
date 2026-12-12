@@ -10,6 +10,7 @@ public final class TestSuite {
 
     private void run() throws Exception {
         checkLiterals();
+        checkConstants();
         System.out.println("Пройдено проверок: " + checks);
     }
 
@@ -23,6 +24,16 @@ public final class TestSuite {
         expectError("0", "строка 1, столбец 1");
         expectError("{a => }", "строка 1, столбец 7");
         expectError("{a => 1, a => 2}", "повторяющийся ключ");
+    }
+
+    private void checkConstants() {
+        expectJson("let base = 5 {value => base}", "{\"value\":5}");
+        expectJson("let base = 7 let copy = base {value => copy}", "{\"value\":7}");
+        expectJson("let section = {value => 6} {child => section}", "{\"child\":{\"value\":6}}");
+        expectJson("let named = {nested => {value => 3}} named", "{\"nested\":{\"value\":3}}");
+        expectJson("let let = 3 {let => let}", "{\"let\":3}");
+        expectError("let a = 1 let a = 2 a", "константа уже объявлена");
+        expectError("let a = b let b = 1 a", "неизвестная константа");
     }
 
     private void expectJson(String input, String expected) {

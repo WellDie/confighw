@@ -5,7 +5,29 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 final class Evaluator extends ConfigBaseVisitor<Value> {
+    private final Map<String, Value> constants = new LinkedHashMap<>();
+
+    private void define(ConfigParser.DeclarationContext declaration) {
+        String name = declaration.name().getText();
+        if (constants.containsKey(name)) {
+            throw new ConfigError(declaration.name().getStart(),
+                    "константа уже объявлена — " + name);
+        }
+        constants.put(name, visit(declaration.value()));
+    }
+
+    @Override
+    public Value visitReference(ConfigParser.ReferenceContext context) {
+        String name = context.name().getText();
+        Value value = constants.get(name);
+        if (value == null) {
+            throw new ConfigError(context.getStart(), "неизвестная константа — " + name);
+        }
+        return value;
+    }
+
     Value evaluate(ConfigParser.ProgramContext program) {
+        for (var declaration : program.declaration()) define(declaration);
         return visit(program.value());
     }
 
